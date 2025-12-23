@@ -1,0 +1,70 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+*.pqm
+*.pdb
+pip-wheel-metadata/
+build/
+dist/
+*.egg-info/
+venv/
+env/
+.venv/
+backend/.venv/
+
+# PEP 582; used by e.g. github actions
+__pypackages__/
+
+# pytest
+.pytest_cache/
+.cache/
+coverage.xml
+
+# Pyright / pylance
+.mypy_cache/
+
+# Editor directories and files
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+
+# OS files
+Thumbs.db
+
+# Node / frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Logs
+logs/
+*.log
+
+# Environment / Secrets
+.env
+.env.*
+secrets/
+
+# Docker
+docker-compose.override.yml
+**/docker-compose.override.yml
+*.tgz
+
+# MinIO / docstore generated
+data/generated/
+tmp/
+
+# IDE workspace
+*.iml
+
