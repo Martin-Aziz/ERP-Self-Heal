@@ -10,6 +10,10 @@ if backend_path not in sys.path:
 # Use SQLite + local docstore for fast, deterministic tests.
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 os.environ.setdefault("DOCSTORE_LOCAL_ROOT", "/tmp/erp-self-heal-test-docstore")
+os.environ.setdefault("S3_ENDPOINT_URL", "")
+os.environ.setdefault("S3_ACCESS_KEY_ID", "")
+os.environ.setdefault("S3_SECRET_ACCESS_KEY", "")
+os.environ.setdefault("S3_BUCKET", "erp-self-heal")
 os.environ.setdefault("LLM_PROVIDER", "stub")
 os.environ.setdefault("CONFIDENCE_THRESHOLD", "0.85")
 

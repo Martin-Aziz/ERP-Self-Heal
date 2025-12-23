@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.core.config import settings
 from app.db.base import Base
@@ -14,7 +15,16 @@ _session_factory = None
 def get_engine() -> Engine:
     global _engine
     if _engine is None:
-        _engine = create_engine(settings.database_url, pool_pre_ping=True)
+        url = settings.database_url
+        # SQLite in-memory needs a static pool so the schema persists across connections.
+        if url.startswith("sqlite"):
+            connect_args = {"check_same_thread": False}
+            if ":memory:" in url:
+                _engine = create_engine(url, connect_args=connect_args, poolclass=StaticPool)
+            else:
+                _engine = create_engine(url, connect_args=connect_args, pool_pre_ping=True)
+        else:
+            _engine = create_engine(url, pool_pre_ping=True)
     return _engine
 
 

@@ -36,11 +36,12 @@ def dashboard(db: Session = Depends(get_db)) -> dict:
     since = datetime.utcnow() - timedelta(days=180)
     dialect = db.get_bind().dialect.name
     if dialect == "postgresql":
+        month_trunc = func.date_trunc("month", Issue.created_at).label("month_trunc")
         trend_rows = db.execute(
-            select(func.date_trunc("month", Issue.created_at), func.count())
+            select(month_trunc, func.count())
             .where(Issue.created_at >= since)
-            .group_by(func.date_trunc("month", Issue.created_at))
-            .order_by(func.date_trunc("month", Issue.created_at))
+            .group_by(month_trunc)
+            .order_by(month_trunc)
         ).all()
         trend = [{"month": str(r[0].date()), "issueCount": int(r[1])} for r in trend_rows]
     else:
