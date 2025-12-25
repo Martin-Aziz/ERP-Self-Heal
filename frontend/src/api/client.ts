@@ -4,13 +4,34 @@ export type ApiError = { message: string; status?: number };
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
+// Token provider - will be set by Auth0ProviderWrapper
+let getAccessToken: (() => Promise<string>) | null = null;
+
+export function setTokenProvider(provider: () => Promise<string>) {
+  getAccessToken = provider;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(init?.headers || {}),
+  };
+
+  // Add Authorization header if token is available
+  if (getAccessToken) {
+    try {
+      const token = await getAccessToken();
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+    } catch (error) {
+      console.error('Failed to get access token:', error);
+    }
+  }
+
   const res = await fetch(`${baseUrl}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers || {})
-    },
-    ...init
+    ...init,
+    headers,
   });
 
   if (!res.ok) {
@@ -26,7 +47,27 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function download(path: string, filenameFallback: string, init?: RequestInit): Promise<void> {
-  const res = await fetch(`${baseUrl}${path}`, { ...init });
+  const headers: Record<string, string> = {
+    ...(init?.headers as Record<string, string> || {}),
+  };
+
+  // Add Authorization header if token is available
+  if (getAccessToken) {
+    try {
+      const token = await getAccessToken();
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+    } catch (error) {
+      console.error('Failed to get access token:', error);
+    }
+  }
+
+  const res = await fetch(`${baseUrl}${path}`, {
+    ...init,
+    headers,
+  });
+
   if (!res.ok) {
     const text = await res.text();
     throw { message: text || 'Download failed', status: res.status } satisfies ApiError;

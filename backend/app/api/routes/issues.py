@@ -4,10 +4,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.jwt import get_current_user
+from app.auth.permissions import require_role
 from app.db.session import get_db
 from app.models.issue import Issue
 from app.models.review import ReviewDecision
 from app.models.suggestion import Suggestion
+from app.models.user import User
 from app.schemas.issues import IssueDetail, IssueListItem, ReviewIn, ReviewDecisionOut, SuggestionOut
 from app.services.audit.audit_service import AuditService
 from app.utils.json_utils import loads_json
@@ -17,7 +20,11 @@ router = APIRouter(prefix="/issues")
 
 
 @router.get("")
-def list_issues(db: Session = Depends(get_db)) -> dict:
+def list_issues(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """List all issues. Requires authentication."""
     items = db.scalars(select(Issue).order_by(Issue.created_at.desc()).limit(500)).all()
     out = [
         IssueListItem(
@@ -30,7 +37,12 @@ def list_issues(db: Session = Depends(get_db)) -> dict:
         )
         for i in items
     ]
-    return {"items": [o.model_dump() for o in out], "total": len(out)}
+    return {"i
+    issue_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Get issue detail. Requires authentication.""")}
 
 
 @router.get("/{issue_id}")
@@ -72,16 +84,14 @@ def get_issue(issue_id: int, db: Session = Depends(get_db)) -> dict:
                 decision=r.decision,
                 comment=r.comment,
                 decidedBy=r.decided_by,
-                decidedAt=r.decided_at,
-            )
-            for r in reviews
-        ],
-    )
-    return detail.model_dump()
-
-
-@router.post("/{issue_id}/review")
-def review_issue(issue_id: int, body: ReviewIn, db: Session = Depends(get_db)) -> dict:
+@require_role("admin", "reviewer")
+def review_issue(
+    issue_id: int,
+    body: ReviewIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """Review an issue. Requires admin or reviewer role."""
     issue = db.scalar(select(Issue).where(Issue.id == issue_id).limit(1))
     if not issue:
         raise HTTPException(status_code=404, detail="Issue not found")
@@ -89,8 +99,25 @@ def review_issue(issue_id: int, body: ReviewIn, db: Session = Depends(get_db)) -
     if body.decision not in ("approve", "reject"):
         raise HTTPException(status_code=400, detail="decision must be approve|reject")
 
-    decided_by = body.decidedBy or "local-user"
-    decision = ReviewDecision(issue_id=issue.id, decision=body.decision, comment=body.comment, decided_by=decided_by)
+    # Use authenticated user's email
+    decision = ReviewDecision(
+        issue_id=issue.id,
+        decision=body.decision,
+        comment=body.comment,
+        decided_by=current_user.email,
+    )
+    db.add(decision)
+    issue.status = "reviewed"
+    db.commit()
+    db.refresh(decision)
+
+    # Record audit event with user attribution
+    AuditService().record_event(
+        db,
+        event_type="review_decision",
+        actor=current_user.email,
+        user_id=current_user.id,
+        user_email=current_user.emailision(issue_id=issue.id, decision=body.decision, comment=body.comment, decided_by=decided_by)
     db.add(decision)
     issue.status = "reviewed"
     db.commit()

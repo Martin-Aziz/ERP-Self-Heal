@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.auth.jwt import get_current_user
+from app.models.user import User
 from app.db.session import get_db
 from app.models.issue import Issue
 
@@ -14,7 +16,10 @@ router = APIRouter(prefix="/dashboard")
 
 
 @router.get("")
-def dashboard(db: Session = Depends(get_db)) -> dict:
+def dashboard(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
     open_issues = db.scalar(select(func.count()).select_from(Issue).where(Issue.status == "open")) or 0
 
     # ROI heuristics (simple + deterministic for MVP).

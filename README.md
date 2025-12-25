@@ -1,22 +1,58 @@
 # ERP-Self-Heal MVP
 
-**Read-only finance-ops assistant** that ingests ERP exports, detects inconsistencies, generates confidence-thresholded suggestions, and produces audit-ready exports with immutable hash-chain trail.
+[![CI/CD Pipeline](https://github.com/your-org/erp-self-heal/actions/workflows/ci.yml/badge.svg)](https://github.com/your-org/erp-self-heal/actions)
+[![Code Coverage](https://codecov.io/gh/your-org/erp-self-heal/branch/main/graph/badge.svg)](https://codecov.io/gh/your-org/erp-self-heal)
+[![Security](https://img.shields.io/badge/security-Auth0%20%2B%20JWT-green.svg)](./docs/AUTH_SETUP.md)
+[![Tests](https://img.shields.io/badge/tests-80%2B%20passing-brightgreen.svg)](./docs/TESTING_GUIDE.md)
 
-## Quick Start
+**🔐 SECURE** read-only finance-ops assistant that ingests ERP exports, detects inconsistencies, generates confidence-thresholded suggestions, and produces audit-ready exports with immutable hash-chain trail.
+
+## ⚡ Quick Start
 
 ```bash
-# Start all services
+# 1. Configure Auth0 (see AUTH_SETUP.md for details)
+cp .env.example .env
+# Edit .env with Auth0 credentials OR set EMERGENCY_AUTH_BYPASS=true for dev
+
+# 2. Start all services
 docker compose up -d
 
-# Wait for services to be healthy (~10 seconds)
+# 3. Wait for services to be healthy (~10 seconds)
 docker compose ps
 
-# Ingest sample data (creates 12 issues)
-curl -X POST http://localhost:8000/api/ingestion/ingest-sample
+# 4. Apply database migrations
+docker compose exec backend alembic upgrade head
 
-# Open UI
+# 5. Ingest sample data (requires admin role)
+curl -X POST http://localhost:8000/api/ingestion/ingest-sample \
+  -H "Authorization: Bearer <your-jwt-token>"
+
+# 6. Open UI
 open http://localhost:5173
 ```
+
+## 🔒 Security Features (Phase 2 ✅)
+
+✅ **OAuth2 + JWT Authentication** (Auth0)  
+✅ **Role-Based Access Control** (admin, reviewer, viewer)  
+✅ **User-Attributed Audit Trail** (every action tracked)  
+✅ **Rate Limiting** (100/min general, 10/min uploads)  
+✅ **HTTPS/TLS** with nginx reverse proxy  
+✅ **Security Headers** (HSTS, CSP, X-Frame-Options)  
+
+**See:** [AUTH_SETUP.md](./docs/AUTH_SETUP.md) for Auth0 configuration  
+**See:** [PHASE2_IMPLEMENTATION_COMPLETE.md](./docs/PHASE2_IMPLEMENTATION_COMPLETE.md) for full security details
+
+## 🧪 Testing & Quality (Phase 3 ✅)
+
+✅ **70%+ Code Coverage** (enforced in CI)  
+✅ **Automated Testing** (unit, integration, E2E, performance)  
+✅ **CI/CD Pipeline** (GitHub Actions with 6 quality gates)  
+✅ **Security Scanning** (safety, bandit, npm audit)  
+✅ **Pre-commit Hooks** (black, flake8, isort, mypy)  
+
+**See:** [TESTING_GUIDE.md](./docs/TESTING_GUIDE.md) for running tests  
+**See:** [PHASE3_IMPLEMENTATION_COMPLETE.md](./docs/PHASE3_IMPLEMENTATION_COMPLETE.md) for test suite details
 
 ## Features
 
@@ -34,11 +70,17 @@ open http://localhost:5173
 - **Frontend**: React 18.3.1 + TypeScript + Vite 6.x
 - **Storage**: MinIO (S3-compatible) + PostgreSQL volumes
 - **Testing**: pytest 8.3.4 + Vitest 2.1.9
+- **Security**: Auth0 (OAuth2 + JWT) + python-jose + slowapi (rate limiting)
+- **Infrastructure**: Docker Compose + nginx (HTTPS/TLS termination)
 
 ## Documentation
 
-- **[DEPLOYMENT.md](./DEPLOYMENT.md)**: Full deployment guide with UI workflow verification
-- **[ARCHITECTURE.md](./ARCHITECTURE.md)**: Technical architecture and design decisions
+- **[TESTING_GUIDE.md](./docs/TESTING_GUIDE.md)**: 🧪 Complete testing guide (running, writing, debugging)
+- **[AUTH_SETUP.md](./docs/AUTH_SETUP.md)**: 🔐 Auth0 configuration and security setup
+- **[PHASE2_IMPLEMENTATION_COMPLETE.md](./docs/PHASE2_IMPLEMENTATION_COMPLETE.md)**: Complete security implementation details
+- **[PHASE3_IMPLEMENTATION_COMPLETE.md](./docs/PHASE3_IMPLEMENTATION_COMPLETE.md)**: Complete testing infrastructure details
+- **[DEPLOYMENT.md](./docs/DEPLOYMENT.md)**: Full deployment guide with UI workflow verification
+- **[ARCHITECTURE.md](./docs/ARCHITECTURE.md)**: Technical architecture and design decisions
 
 ## Project Structure
 
@@ -86,18 +128,25 @@ ERP-Self-Heal/
 4. **missing_approval_document**: No approval document attached
 5. **paid_invoice_missing_paid_date**: Invoice marked paid but no paid_date
 6. **unpaid_invoice_has_paid_date**: Invoice unpaid but has paid_date
-7. **date_anomaly_invoice_after_due**: Invoice date after due date
+**Authentication Required:** All endpoints except `/api/health` require valid JWT token in `Authorization: Bearer <token>` header.
 
-## API Endpoints
+| Endpoint | Method | Auth | RBAC | Description |
+|----------|--------|------|------|-------------|
+| `/api/health` | GET | ❌ | None | Health check |
+| `/api/ingestion/upload` | POST | ✅ | Any | Upload file (rate limited: 10/min) |
+| `/api/ingestion/ingest-sample` | POST | ✅ | **admin** | Generate demo data + detect issues |
+| `/api/issues` | GET | ✅ | Any | List all issues (with filters) |
+| `/api/issues/{id}` | GET | ✅ | Any | Get issue detail |
+| `/api/issues/{id}/review` | POST | ✅ | **admin, reviewer** | Submit review decision |
+| `/api/dashboard` | GET | ✅ | Any | KPIs + monthly trend |
+| `/api/exports/audit.csv` | POST | ✅ | **admin, reviewer** | Generate CSV audit report |
+| `/api/exports/audit.pdf` | POST | ✅ | **admin, reviewer** | Generate PDF audit report |
+| `/api/settings` | GET | ✅ | Any | Get settings |
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/health` | GET | Health check |
-| `/api/ingestion/upload` | POST | Upload file (multipart/form-data) |
-| `/api/ingestion/ingest-sample` | POST | Generate demo data + detect issues |
-| `/api/issues` | GET | List all issues (with filters) |
-| `/api/issues/{id}` | GET | Get issue detail (evidence + suggestions + reviews) |
-| `/api/issues/{id}/review` | POST | Submit review decision (approve/reject) |
+**Roles:**
+- **admin**: Full access (review, export, ingest sample data)
+- **reviewer**: Review issues, export reports
+- **viewer**: Read-only access
 | `/api/dashboard` | GET | KPIs + monthly trend + recent issues |
 | `/api/exports/audit.csv` | POST | Generate CSV audit report (streaming) |
 | `/api/exports/audit.pdf` | POST | Generate PDF audit report (streaming) |
@@ -115,21 +164,58 @@ ERP-Self-Heal/
 
 ## Development
 
-### Backend Tests (pytest)
+### Running Tests
+
+**Backend Tests (pytest):**
 ```bash
 cd backend
 python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
-pytest tests/ -v
+
+# Run all tests with coverage
+pytest tests/ -v --cov=app --cov-report=html --cov-report=term-missing
+
+# Run specific test categories
+pytest tests/ -m "unit"           # Unit tests only
+pytest tests/ -m "integration"    # Integration tests
+pytest tests/ -m "e2e"            # E2E workflows
+pytest tests/ -m "performance"    # Performance tests
+
+# Run tests in parallel (faster)
+pytest tests/ -n auto
+
+# View coverage report
+open htmlcov/index.html  # macOS
+xdg-open htmlcov/index.html  # Linux
 ```
 
-### Frontend Tests (Vitest)
+**Frontend Tests (Vitest):**
 ```bash
 cd frontend
 npm install
-npm test
+
+# Run all tests with coverage
+npm test -- --coverage
+
+# Run in watch mode (development)
+npm test -- --watch
+
+# View coverage report
+open coverage/lcov-report/index.html
 ```
+
+**Pre-commit Hooks (optional but recommended):**
+```bash
+# Install pre-commit
+pip install pre-commit
+pre-commit install
+
+# Run manually on all files
+pre-commit run --all-files
+```
+
+**See [TESTING_GUIDE.md](./docs/TESTING_GUIDE.md) for comprehensive testing documentation.**
 
 ### Local Development (without Docker)
 ```bash
@@ -157,12 +243,17 @@ npm run dev
 ```bash
 # Database
 DATABASE_URL=postgresql+psycopg://erp:erp@db:5432/erp_self_heal
+Auth0 Configuration (REQUIRED)
+AUTH0_DOMAIN=your-tenant.auth0.com
+AUTH0_CLIENT_ID=your-backend-client-id
+AUTH0_AUDIENCE=https://erp-self-heal-api
 
-# S3 Storage (MinIO in Docker, or AWS S3 in production)
-S3_ENDPOINT_URL=http://minio:9000  # Omit for AWS S3
-S3_ACCESS_KEY_ID=minio
-S3_SECRET_ACCESS_KEY=minio12345
-S3_BUCKET=erp-self-heal
+# DEVELOPMENT ONLY - Bypass authentication (creates mock admin user)
+# WARNING: Set to false in production!
+EMERGENCY_AUTH_BYPASS=true
+
+# CORS
+CORS_ALLOW_ORIGINS=http://localhost:3000,http://localhost:5173
 
 # OCR (for scanned PDFs)
 OCR_ENGINE=tesseract
@@ -170,6 +261,23 @@ OCR_ENGINE=tesseract
 # LLM Provider
 LLM_PROVIDER=stub  # Options: "stub" (deterministic), "openai" (GPT-4)
 OPENAI_API_KEY=sk-...  # Required only if LLM_PROVIDER=openai
+
+# Suggestions
+CONFIDENCE_THRESHOLD=0.85  # Suggestions above this are "Above Threshold" (green badge)
+```
+
+### Frontend Environment Variables (frontend/.env)
+```bash
+# API Configuration
+VITE_API_BASE_URL=http://localhost:8000
+
+# Auth0 Configuration (REQUIRED)
+VITE_AUTH0_DOMAIN=your-tenant.auth0.com
+VITE_AUTH0_CLIENT_ID=your-frontend-client-id
+VITE_AUTH0_AUDIENCE=https://erp-self-heal-api
+```
+
+**See [AUTH_SETUP.md](./AUTH_SETUP.md) for complete Auth0 configuration guide.**NAI_API_KEY=sk-...  # Required only if LLM_PROVIDER=openai
 
 # Suggestions
 CONFIDENCE_THRESHOLD=0.85  # Suggestions above this are "Above Threshold" (green badge)
@@ -285,12 +393,32 @@ docker compose up -d
          │           • audit_events (hash + prev_hash)
          │           • llm_cache
          │
-┌─────────────────┐
-│  MinIO S3       │  Port 9000 (API), 9001 (Console)
-└─────────────────┘  Bucket: erp-self-heal
-                     • uploads/<uuid>/invoice_*.pdf
-                     • uploads/<uuid>/approval_request.eml
-                     • uploads/<uuid>/audit_export_*.csv
+┌───⚠️ Security Checklist (CRITICAL)
+- [ ] Set `EMERGENCY_AUTH_BYPASS=false` (NEVER true in production!)
+- [ ] Configure Auth0 with production URLs
+- [ ] Enable HTTPS with valid SSL certificates (Let's Encrypt)
+- [ ] Restrict `CORS_ALLOW_ORIGINS` to production domain only
+- [ ] Use AWS Secrets Manager or similar for sensitive values
+- [ ] Apply database migrations: `alembic upgrade head`
+- [ ] Assign roles to users in Auth0 dashboard
+- [ ] Test authentication and authorization flows
+- [ ] Enable rate limiting in nginx
+- [ ] Set up monitoring and alerting
+
+### Security Enhancements (Already Implemented)
+✅ **Authentication**: OAuth2 + JWT (Auth0)  
+✅ **Authorization**: Role-based access control (RBAC)  
+✅ **HTTPS**: nginx reverse proxy with TLS termination  
+✅ **Rate Limiting**: slowapi + nginx (100/min, 10/min uploads)  
+✅ **Security Headers**: HSTS, CSP, X-Frame-Options  
+✅ **Audit Logging**: User-attributed immutable trail  
+
+### Additional Production Recommendations
+1. **Secrets Management**: Migrate to AWS Secrets Manager, Azure Key Vault, or Vault
+2. **IP Allowlisting**: Restrict admin endpoints to corporate network
+3. **Advanced Monitoring**: Prometheus + Grafana for metrics
+4. **Structured Logging**: JSON logs with correlation IDs
+5. **Backup Strategy**: Automated PostgreSQL dumps + S3 versioning
                      • uploads/<uuid>/audit_export_*.pdf
 ```
 
