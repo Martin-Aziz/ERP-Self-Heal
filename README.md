@@ -467,9 +467,6 @@ Every significant event is recorded in an **immutable append-only log** with SHA
 2. **Documents**: S3 versioning + lifecycle policies
 3. **Recovery**: Test restore procedures quarterly
 
-## License
-
-MIT License - see LICENSE file for details
 
 ## Support
 
